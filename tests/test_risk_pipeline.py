@@ -34,3 +34,20 @@ def test_gold_watchlist_integrity(spark):
     assert df.count() == 5000
     non_critical = df.filter(F.col("risk_tier") != "Critical Risk").count()
     assert non_critical == 0
+
+
+def test_vintage_psi_and_monotonic_stability(spark):
+    df = spark.table("workspace.default.gold_vintage_stability")
+    rows = df.collect()
+    assert len(rows) == 8
+    assert all(row["bureau_score_psi"] < 0.10 for row in rows)
+    assert all(row["is_monotonic_gradient"] is True for row in rows)
+
+
+def test_macro_stress_ecl_escalation(spark):
+    df = spark.table("workspace.default.gold_macro_stress_scenarios")
+    totals = {
+        row["pd_multiplier"]: row["total_ecl"]
+        for row in df.groupBy("pd_multiplier").agg(F.sum("stressed_ecl_M").alias("total_ecl")).collect()
+    }
+    assert totals[1.0] < totals[1.25] < totals[1.6]

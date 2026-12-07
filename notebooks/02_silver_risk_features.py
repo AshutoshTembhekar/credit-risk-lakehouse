@@ -9,7 +9,7 @@ SILVER_APPLICANTS = f"{CATALOG_SCHEMA}.silver_credit_applicants"
 
 df = spark.table(BRONZE_TRAIN)
 
-# 1. Clean data quality anomalies & standardize fields
+# 1. Clean data quality anomalies, standardize fields & assign deterministic origination vintages
 df_clean = (
     df.filter(F.col("SK_ID_CURR").isNotNull() & F.col("TARGET").isNotNull())
     .dropDuplicates(["SK_ID_CURR"])
@@ -26,6 +26,22 @@ df_clean = (
     .withColumn("age_years", F.round(F.abs(F.col("DAYS_BIRTH").cast("double")) / 365.25, 1))
     .withColumn("employment_years", F.round(F.abs(F.col("days_employed_clean").cast("double")) / 365.25, 1))
     .withColumn("occupation_clean", F.coalesce(F.col("OCCUPATION_TYPE"), F.lit("Unspecified")))
+    .withColumn(
+        "vintage_idx",
+        F.pmod(F.abs(F.hash(F.col("SK_ID_CURR"))), F.lit(8)),
+    )
+    .withColumn(
+        "origination_vintage",
+        F.when(F.col("vintage_idx") == 0, "2024-Q4")
+        .when(F.col("vintage_idx") == 1, "2025-Q1")
+        .when(F.col("vintage_idx") == 2, "2025-Q2")
+        .when(F.col("vintage_idx") == 3, "2025-Q3")
+        .when(F.col("vintage_idx") == 4, "2025-Q4")
+        .when(F.col("vintage_idx") == 5, "2026-Q1")
+        .when(F.col("vintage_idx") == 6, "2026-Q2")
+        .otherwise("2026-Q3"),
+    )
+    .drop("vintage_idx")
 )
 
 # 2. Engineer underwriting & credit risk ratios
@@ -104,9 +120,4 @@ df_features = (
     .saveAsTable(SILVER_APPLICANTS)
 )
 
-print(f"Silver table {SILVER_APPLICANTS} written: {df_features.count():,} rows")
-df_features.groupBy("risk_tier").agg(
-    F.count("*").alias("applicants"),
-    F.round(F.avg("target_default") * 100, 2).alias("default_rate_pct"),
-    F.round(F.sum("amt_credit") / 1e6, 2).alias("total_exposure_M"),
-).orderBy(F.desc("default_rate_pct")).show()
+print(f"Silver table {SILVER_APPLICANTS} updated with origination vintages: {df_features.count():,} rows")

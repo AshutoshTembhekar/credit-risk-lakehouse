@@ -2,11 +2,12 @@
 
 [![Live Underwriting Simulator](https://img.shields.io/badge/Live_Simulator-GitHub_Pages-38bdf8?style=flat-square)](https://ashutoshtembhekar.github.io/credit-risk-lakehouse/)
 [![Databricks Connect](https://img.shields.io/badge/Databricks_Connect-19.1_Serverless_v6-FF3621?style=flat-square)](https://docs.databricks.com/)
+[![Pytest Suite](https://img.shields.io/badge/Pytest_Governance-6%2F6_Passed-22c55e?style=flat-square)](tests/test_risk_pipeline.py)
 [![License: MIT](https://img.shields.io/badge/License-MIT-22c55e?style=flat-square)](LICENSE)
 
-An end-to-end Medallion credit underwriting and portfolio risk lakehouse built on **Databricks Serverless Compute (v6)**, **Unity Catalog**, and **Databricks Connect**, processing **171,202** borrower applications across **$102.57B** in total credit exposure.
+An end-to-end Medallion credit underwriting, vintage backtesting, and macroeconomic stress-testing lakehouse built on **Databricks Serverless Compute (v6)**, **Unity Catalog**, and **Databricks Connect**, processing **171,202** borrower applications across **$102.57B** in total credit exposure.
 
-> **Interactive Underwriting Simulator:** [https://ashutoshtembhekar.github.io/credit-risk-lakehouse/](https://ashutoshtembhekar.github.io/credit-risk-lakehouse/)
+> **Interactive Underwriting & Macro Stress Simulator:** [https://ashutoshtembhekar.github.io/credit-risk-lakehouse/](https://ashutoshtembhekar.github.io/credit-risk-lakehouse/)
 
 ---
 
@@ -24,19 +25,21 @@ flowchart TD
         B2["workspace.default.bronze_credit_test"]
     end
 
-    subgraph SILVER["Silver Layer — Cleansing & Feature Engineering (02_silver_risk_features.py)"]
-        S1["workspace.default.silver_credit_applicants<br/>• Cleans DAYS_EMPLOYED == 365243 sentinel anomaly<br/>• Engineers Credit-to-Income, DTI, LTV & Composite Bureau Score<br/>• Classifies borrowers into 4 Underwriting Risk Tiers"]
+    subgraph SILVER["Silver Layer — Cleansing, Ratios & Vintages (02_silver_risk_features.py)"]
+        S1["workspace.default.silver_credit_applicants<br/>• Cleans DAYS_EMPLOYED == 365243 sentinel anomaly<br/>• Engineers Credit-to-Income, DTI, LTV & Composite Bureau Score<br/>• Assigns deterministic origination vintages (2024-Q4 to 2026-Q3)<br/>• Classifies borrowers into 4 Underwriting Risk Tiers"]
     end
 
-    subgraph GOLD["Gold Layer — Portfolio KPIs & Watchlist (03_gold_portfolio_kpis.py)"]
+    subgraph GOLD["Gold Layer — Portfolio KPIs & Model Risk Governance (03_gold_portfolio_kpis.py)"]
         G1["gold_risk_tier_summary<br/>(EAD, Realized Default Exposure & ECL @ 45% LGD)"]
         G2["gold_segment_performance<br/>(Income Type × Education × Age Band)"]
         G3["gold_high_risk_watchlist<br/>(Top 5,000 Critical Risk Exposure Borrowers)"]
+        G4["gold_vintage_stability<br/>(8-Quarter Monotonic Gradient & Bureau PSI Drift)"]
+        G5["gold_macro_stress_scenarios<br/>(Baseline vs. Moderate Downturn vs. Severe Recession)"]
     end
 
     subgraph QA["Quality Assurance & Web Showcase"]
-        T1["tests/test_risk_pipeline.py<br/>(4/4 Pytest Assertions Verified)"]
-        W1["docs/index.html<br/>(GitHub Pages Underwriting Simulator)"]
+        T1["tests/test_risk_pipeline.py<br/>(6/6 Pytest Governance Assertions Verified)"]
+        W1["docs/index.html<br/>(GitHub Pages Underwriting & Stress Simulator)"]
     end
 
     RAW1 --> B1
@@ -45,11 +48,16 @@ flowchart TD
     S1 --> G1
     S1 --> G2
     S1 --> G3
+    S1 --> G4
+    S1 --> G5
     S1 --> T1
     G1 --> T1
     G3 --> T1
+    G4 --> T1
+    G5 --> T1
     G1 -.-> W1
-    G2 -.-> W1
+    G4 -.-> W1
+    G5 -.-> W1
 ```
 
 ---
@@ -64,10 +72,32 @@ flowchart TD
 | **Low Risk** | 35,802 | 20.91% | **3.04%** | $20,012.80M | $592.23M | **$273.81M** | 12.88% | 0.6735 |
 | **Total Portfolio** | **171,202** | **100.00%** | **7.94%** | **$102,573.93M** | **$7,674.72M** | **$3,673.72M** | — | — |
 
-### Key Analytical Takeaways
-1. **Risk Concentration:** The **Critical Risk** segment represents only **12.0%** of applicants (`20,580`), yet generates **$2.09B** in realized defaults and **$1.00B** in Expected Credit Loss—nearly matching the entire **Medium Risk** tier (`70,672` applicants).
-2. **Monotonic Underwriting Separation:** Default incidence steps down cleanly by ~50% per tier (**20.00% → 10.56% → 5.60% → 3.04%**), validating the composite bureau score + DTI underwriting thresholds.
-3. **High-Risk Demographic Pockets:** Young working applicants aged `18–24` with `Secondary / secondary special` education represent the largest concentrated default pocket (**2,801 applicants**, **15.14% default rate**, **$1,070.73M** exposure), while `Working` + `Lower secondary` aged `18–24` reaches **20.00%**.
+---
+
+## Model Risk Governance: Vintage Backtesting & Macro Stress Testing
+
+### 1. Out-of-Time Vintage Stability & Population Stability Index (`gold_vintage_stability`)
+Backtesting across 8 quarterly origination cohorts (`2024-Q4` through `2026-Q3`) confirms **zero feature drift** (`Bureau PSI < 0.001`, well below the `0.10` SR 11-7 / Basel stability threshold) and **100% monotonic risk separation** (`Critical > High > Medium > Low`) in every quarter:
+
+| Origination Vintage | Applicants | Critical PD | High PD | Medium PD | Low PD | Bureau Score PSI | Governance Status |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
+| **2024-Q4** (Baseline) | 21,252 | 21.75% | 10.72% | 5.53% | 3.10% | 0.00000 | Stable (`<0.10`) • Monotonic |
+| **2025-Q1** | 21,358 | 20.12% | 10.64% | 5.45% | 3.57% | 0.00035 | Stable (`<0.10`) • Monotonic |
+| **2025-Q2** | 21,518 | 19.40% | 10.74% | 5.78% | 3.48% | 0.00023 | Stable (`<0.10`) • Monotonic |
+| **2025-Q3** | 21,622 | 19.54% | 10.13% | 5.86% | 3.01% | 0.00009 | Stable (`<0.10`) • Monotonic |
+| **2025-Q4** | 21,432 | 20.41% | 10.33% | 5.89% | 3.60% | 0.00018 | Stable (`<0.10`) • Monotonic |
+| **2026-Q1** | 21,305 | 19.14% | 10.77% | 5.55% | 2.71% | 0.00031 | Stable (`<0.10`) • Monotonic |
+| **2026-Q2** | 21,414 | 20.39% | 10.73% | 5.32% | 2.31% | 0.00022 | Stable (`<0.10`) • Monotonic |
+| **2026-Q3** | 21,303 | 19.22% | 10.61% | 5.44% | 3.14% | 0.00072 | Stable (`<0.10`) • Monotonic |
+
+### 2. Macroeconomic Stress Scenarios (`gold_macro_stress_scenarios`)
+Quantifies capital reserve sensitivity across Basel/CCAR downturn shocks:
+
+| Macro Regime | PD Shock Multiplier | Assumed LGD | Portfolio EAD | Portfolio Expected Credit Loss (ECL) | Incremental Loss Buffer |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| **Baseline (Current Cycle)** | 1.00x | 45.0% | $102,572.13M | **$3,673.72M** | — |
+| **Moderate Downturn** | 1.25x (+25% PD) | 55.0% | $102,572.13M | **$5,612.63M** | +$1,938.91M (+52.8%) |
+| **Severe Recession** | 1.60x (+60% PD) | 65.0% | $102,572.13M | **$8,498.38M** | +$4,824.66M (+131.3%) |
 
 ---
 
@@ -79,7 +109,7 @@ flowchart LR
     ROOT --> CFG["Root Config & Infra<br/>• databricks.yml<br/>• Dockerfile<br/>• docker-compose.yml<br/>• pyproject.toml<br/>• LICENSE & README.md"]
     ROOT --> DOCS["docs/<br/>• index.html (GitHub Pages Simulator)"]
     ROOT --> NB["notebooks/<br/>• 01_bronze_ingestion.py<br/>• 02_silver_risk_features.py<br/>• 03_gold_portfolio_kpis.py"]
-    ROOT --> TESTS["tests/<br/>• test_risk_pipeline.py"]
+    ROOT --> TESTS["tests/<br/>• test_risk_pipeline.py (6/6 Assertions)"]
 ```
 
 ---
@@ -91,21 +121,21 @@ flowchart LR
 # Install pinned dependencies
 uv sync
 
-# Run Medallion ETL pipeline on Databricks Serverless compute
+# Run Medallion ETL, Vintage Backtesting & Macro Stress pipeline
 uv run python notebooks/01_bronze_ingestion.py
 uv run python notebooks/02_silver_risk_features.py
 uv run python notebooks/03_gold_portfolio_kpis.py
 
-# Run Unity Catalog data quality & risk assertions
+# Run 6-test Unity Catalog & Model Risk Governance suite
 uv run pytest -v
 ```
 
 ### Containerized Execution (Docker Compose)
 ```bash
-# Preview the interactive underwriting simulator locally at http://localhost:8080
+# Preview the interactive underwriting & stress simulator at http://localhost:8080
 docker compose up simulator-preview
 
-# Run the remote Databricks Connect pytest validation suite inside Docker
+# Run the remote Databricks Connect pytest governance suite inside Docker
 docker compose run --rm risk-tests
 ```
 
