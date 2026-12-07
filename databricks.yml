@@ -1,0 +1,9 @@
+bundle:
+  name: credit_risk_lakehouse
+
+targets:
+  dev:
+    mode: development
+    default: true
+    workspace:
+      host: https://dbc-afdf1c3f-f687.cloud.databricks.com
