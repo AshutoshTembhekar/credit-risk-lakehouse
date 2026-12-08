@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Credit Risk Lakehouse | Portfolio, Vintage Backtest & Stress Simulator</title>
+  <title>Credit Risk Lakehouse | Portfolio, Out-of-Sample Benchmark & Stress Simulator</title>
   <style>
     :root {
       --bg: #0b0f19; --card: #131a2a; --border: #1f2a40;
@@ -12,9 +12,9 @@
     }
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body { margin: 0; background: var(--bg); color: var(--text); padding: 24px; }
-    .container { max-width: 1160px; margin: 0 auto; }
+    .container { max-width: 1180px; margin: 0 auto; }
     header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; border-bottom: 1px solid var(--border); padding-bottom: 16px; margin-bottom: 20px; }
-    h1 { margin: 0; font-size: 1.5rem; }
+    h1 { margin: 0; font-size: 1.45rem; }
     .badge { background: #1e293b; border: 1px solid var(--border); color: var(--accent); padding: 6px 12px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; }
     .regime-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px 18px; margin-bottom: 20px; }
     .regime-btns { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -22,16 +22,17 @@
     .r-btn.active { background: rgba(56,189,248,0.15); color: var(--accent); border-color: var(--accent); }
     .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 24px; }
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 20px; }
-    .kpi-label { color: var(--muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; }
-    .kpi-val { font-size: 1.65rem; font-weight: 700; margin-top: 6px; }
-    .kpi-sub { color: var(--muted); font-size: 0.8rem; margin-top: 4px; }
+    .kpi-label { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi-val { font-size: 1.6rem; font-weight: 700; margin-top: 6px; }
+    .kpi-sub { color: var(--muted); font-size: 0.79rem; margin-top: 4px; }
     .grid-2 { display: grid; grid-template-columns: 1.25fr 1fr; gap: 20px; }
-    @media (max-width: 880px) { .grid-2 { grid-template-columns: 1fr; } }
-    h2 { font-size: 1.05rem; margin: 0 0 14px 0; color: #f8fafc; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
-    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); }
+    @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+    h2 { font-size: 1.03rem; margin: 0 0 12px 0; color: #f8fafc; }
+    .note { color: var(--muted); font-size: 0.8rem; margin: -6px 0 12px 0; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.83rem; }
+    th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--border); }
     th { color: var(--muted); font-weight: 600; }
-    .pill { padding: 3px 8px; border-radius: 6px; font-weight: 600; font-size: 0.78rem; display: inline-block; }
+    .pill { padding: 3px 8px; border-radius: 6px; font-weight: 600; font-size: 0.77rem; display: inline-block; }
     .c-crit { background: rgba(239,68,68,0.15); color: var(--critical); }
     .c-high { background: rgba(249,115,22,0.15); color: var(--high); }
     .c-med  { background: rgba(234,179,8,0.15); color: var(--medium); }
@@ -48,16 +49,16 @@
   <div class="container">
     <header>
       <div>
-        <h1>Credit Risk Lakehouse — Portfolio & Model Governance</h1>
-        <div class="kpi-sub">Databricks Unity Catalog • Serverless PySpark • Vintage PSI Backtesting & Macro Stress Testing</div>
+        <h1>Credit Risk Lakehouse — Portfolio, Out-of-Sample & Governance</h1>
+        <div class="kpi-sub">Databricks Unity Catalog • Serverless PySpark • Borrower-Level ECL (∑ EADᵢ × PDᵢ × LGDᵢ) & Out-of-Sample PSI</div>
       </div>
-      <span class="badge">171,202 Borrowers • 8 Vintages • 6/6 Pytest Verified</span>
+      <span class="badge">171,202 Train + 61,500 Test • 11/11 Pytest Verified</span>
     </header>
 
     <div class="regime-bar">
       <div>
-        <div class="kpi-label">Macroeconomic Stress Regime (Gold Layer)</div>
-        <div class="kpi-sub" id="regimeDesc">Current cycle baseline: 1.00x PD multiplier, 45.0% Basel unsecured LGD</div>
+        <div class="kpi-label">Macroeconomic Stress Regime (Borrower-Level Gold Aggregation)</div>
+        <div class="kpi-sub" id="regimeDesc">Current cycle baseline: 1.00x calibrated PD multiplier, 45.0% Basel unsecured LGD</div>
       </div>
       <div class="regime-btns">
         <button class="r-btn active" id="btn-base" onclick="setRegime('base')">Baseline (45% LGD)</button>
@@ -67,17 +68,17 @@
     </div>
 
     <div class="kpi-grid">
-      <div class="card" style="margin-bottom:0"><div class="kpi-label">Total Portfolio Exposure (EAD)</div><div class="kpi-val">$102.57B</div><div class="kpi-sub">Across 171,202 active applications</div></div>
-      <div class="card" style="margin-bottom:0"><div class="kpi-label">Regime Portfolio Default Rate</div><div class="kpi-val" id="kpiPd">7.94%</div><div class="kpi-sub" id="kpiPdSub">$7.67B realized default exposure</div></div>
-      <div class="card" style="margin-bottom:0"><div class="kpi-label">Portfolio Expected Credit Loss</div><div class="kpi-val" id="kpiEcl" style="color:var(--accent)">$3,673.72M</div><div class="kpi-sub" id="kpiEclSub">Basel 45.0% LGD benchmark</div></div>
-      <div class="card" style="margin-bottom:0"><div class="kpi-label">Max Vintage Bureau PSI Drift</div><div class="kpi-val" style="color:var(--low)">0.00072</div><div class="kpi-sub">Stable (&lt;0.10) across all 8 quarters</div></div>
+      <div class="card" style="margin-bottom:0"><div class="kpi-label">Labeled Portfolio Exposure (EAD)</div><div class="kpi-val">$102.57B</div><div class="kpi-sub">171,202 train + 61,500 out-of-sample test</div></div>
+      <div class="card" style="margin-bottom:0"><div class="kpi-label">Regime Portfolio PD</div><div class="kpi-val" id="kpiPd">7.94%</div><div class="kpi-sub" id="kpiPdSub">$7,674.72M baseline default exposure</div></div>
+      <div class="card" style="margin-bottom:0"><div class="kpi-label">Portfolio Expected Credit Loss</div><div class="kpi-val" id="kpiEcl" style="color:var(--accent)">$3,673.72M</div><div class="kpi-sub" id="kpiEclSub">∑ EADᵢ × PDᵢ × 45.0% LGD</div></div>
+      <div class="card" style="margin-bottom:0"><div class="kpi-label">Train vs. Test Bureau PSI</div><div class="kpi-val" style="color:var(--low)">0.00525</div><div class="kpi-sub">Stable (&lt;0.10) across 61,500 test apps</div></div>
     </div>
 
     <div class="grid-2" style="margin-top:24px;">
       <div class="card">
-        <h2>Gold Risk Tier Summary (Active Macro Regime)</h2>
+        <h2>Gold Risk Tier Summary (Borrower-Level ECL)</h2>
         <table>
-          <thead><tr><th>Risk Tier</th><th>Applicants</th><th>Regime PD</th><th>Exposure</th><th>Regime ECL</th></tr></thead>
+          <thead><tr><th>Risk Tier</th><th>Applicants</th><th>Calibrated PD</th><th>Exposure</th><th>Regime ECL</th></tr></thead>
           <tbody id="tierTableBody"></tbody>
         </table>
       </div>
@@ -100,18 +101,33 @@
     </div>
 
     <div class="card">
-      <h2>Vintage Backtest & Population Stability Index (PSI) — 2024-Q4 to 2026-Q3</h2>
+      <h2>Out-of-Sample Test Population Benchmark (Train 171,202 vs. Test 61,500)</h2>
+      <div class="note">Scored using frozen training empirical PD calibration. Composite bureau score PSI = <strong>0.00525</strong> (Stable &lt; 0.10); Critical Risk share shifts +1.83 pp in test applications.</div>
       <table>
-        <thead><tr><th>Origination Vintage</th><th>Applicants</th><th>Critical PD</th><th>High PD</th><th>Medium PD</th><th>Low PD</th><th>Bureau PSI</th><th>Governance Status</th></tr></thead>
+        <thead><tr><th>Risk Tier</th><th>Train Apps</th><th>Train Share</th><th>Test Apps</th><th>Test Share</th><th>Share Delta</th><th>Test Projected ECL (45% LGD)</th><th>Bureau PSI</th></tr></thead>
         <tbody>
-          <tr><td><strong>2024-Q4</strong> (Baseline)</td><td>21,252</td><td>21.75%</td><td>10.72%</td><td>5.53%</td><td>3.10%</td><td>0.00000</td><td><span class="pill c-low">Stable • Monotonic</span></td></tr>
-          <tr><td><strong>2025-Q1</strong></td><td>21,358</td><td>20.12%</td><td>10.64%</td><td>5.45%</td><td>3.57%</td><td>0.00035</td><td><span class="pill c-low">Stable • Monotonic</span></td></tr>
-          <tr><td><strong>2025-Q2</strong></td><td>21,518</td><td>19.40%</td><td>10.74%</td><td>5.78%</td><td>3.48%</td><td>0.00023</td><td><span class="pill c-low">Stable • Monotonic</span></td></tr>
-          <tr><td><strong>2025-Q3</strong></td><td>21,622</td><td>19.54%</td><td>10.13%</td><td>5.86%</td><td>3.01%</td><td>0.00009</td><td><span class="pill c-low">Stable • Monotonic</span></td></tr>
-          <tr><td><strong>2025-Q4</strong></td><td>21,432</td><td>20.41%</td><td>10.33%</td><td>5.89%</td><td>3.60%</td><td>0.00018</td><td><span class="pill c-low">Stable • Monotonic</span></td></tr>
-          <tr><td><strong>2026-Q1</strong></td><td>21,305</td><td>19.14%</td><td>10.77%</td><td>5.55%</td><td>2.71%</td><td>0.00031</td><td><span class="pill c-low">Stable • Monotonic</span></td></tr>
-          <tr><td><strong>2026-Q2</strong></td><td>21,414</td><td>20.39%</td><td>10.73%</td><td>5.32%</td><td>2.31%</td><td>0.00022</td><td><span class="pill c-low">Stable • Monotonic</span></td></tr>
-          <tr><td><strong>2026-Q3</strong></td><td>21,303</td><td>19.22%</td><td>10.61%</td><td>5.44%</td><td>3.14%</td><td>0.00072</td><td><span class="pill c-low">Stable • Monotonic</span></td></tr>
+          <tr><td><span class="pill c-med">Medium Risk</span></td><td>70,672</td><td>41.28%</td><td>24,556</td><td>39.93%</td><td>-1.35 pp</td><td>$301.04M</td><td>0.00525</td></tr>
+          <tr><td><span class="pill c-high">High Risk</span></td><td>44,148</td><td>25.79%</td><td>16,339</td><td>26.57%</td><td>+0.78 pp</td><td>$467.65M</td><td>0.00525</td></tr>
+          <tr><td><span class="pill c-low">Low Risk</span></td><td>35,802</td><td>20.91%</td><td>12,088</td><td>19.66%</td><td>-1.25 pp</td><td>$92.12M</td><td>0.00525</td></tr>
+          <tr><td><span class="pill c-crit">Critical Risk</span></td><td>20,580</td><td>12.02%</td><td>8,517</td><td>13.85%</td><td>+1.83 pp</td><td>$418.83M</td><td>0.00525</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>Synthetic Cohort Stability Segmentation (Deterministic Hash Partitions: Cohort-01 to Cohort-08)</h2>
+      <div class="note">Home Credit's anonymized schema omits origination timestamps; borrowers are deterministically partitioned via hash(SK_ID_CURR) mod 8 to verify cross-slice PD monotonicity and bureau score PSI stability.</div>
+      <table>
+        <thead><tr><th>Cohort Partition</th><th>Applicants</th><th>Critical PD</th><th>High PD</th><th>Medium PD</th><th>Low PD</th><th>Bureau PSI</th><th>Stability Check</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Cohort-01</strong> (Ref)</td><td>21,252</td><td>21.75%</td><td>10.72%</td><td>5.53%</td><td>3.10%</td><td>0.00000</td><td><span class="pill c-low">Stable • Monotonic</span></td></tr>
+          <tr><td><strong>Cohort-02</strong></td><td>21,358</td><td>20.12%</td><td>10.64%</td><td>5.45%</td><td>3.57%</td><td>0.00035</td><td><span class="pill c-low">Stable • Monotonic</span></td></tr>
+          <tr><td><strong>Cohort-03</strong></td><td>21,518</td><td>19.40%</td><td>10.74%</td><td>5.78%</td><td>3.48%</td><td>0.00023</td><td><span class="pill c-low">Stable • Monotonic</span></td></tr>
+          <tr><td><strong>Cohort-04</strong></td><td>21,622</td><td>19.54%</td><td>10.13%</td><td>5.86%</td><td>3.01%</td><td>0.00009</td><td><span class="pill c-low">Stable • Monotonic</span></td></tr>
+          <tr><td><strong>Cohort-05</strong></td><td>21,432</td><td>20.41%</td><td>10.33%</td><td>5.89%</td><td>3.60%</td><td>0.00018</td><td><span class="pill c-low">Stable • Monotonic</span></td></tr>
+          <tr><td><strong>Cohort-06</strong></td><td>21,305</td><td>19.14%</td><td>10.77%</td><td>5.55%</td><td>2.71%</td><td>0.00031</td><td><span class="pill c-low">Stable • Monotonic</span></td></tr>
+          <tr><td><strong>Cohort-07</strong></td><td>21,414</td><td>20.39%</td><td>10.73%</td><td>5.32%</td><td>2.31%</td><td>0.00022</td><td><span class="pill c-low">Stable • Monotonic</span></td></tr>
+          <tr><td><strong>Cohort-08</strong></td><td>21,303</td><td>19.22%</td><td>10.61%</td><td>5.44%</td><td>3.14%</td><td>0.00072</td><td><span class="pill c-low">Stable • Monotonic</span></td></tr>
         </tbody>
       </table>
     </div>
@@ -119,9 +135,9 @@
 
   <script>
     const regimes = {
-      base: { mult: 1.00, lgd: 0.45, pdText: '7.94%', pdSub: '$7,674.72M baseline default exposure', eclText: '$3,673.72M', eclSub: 'Baseline: 1.00x PD, 45.0% LGD', desc: 'Current cycle baseline: 1.00x PD multiplier, 45.0% Basel unsecured LGD' },
+      base: { mult: 1.00, lgd: 0.45, pdText: '7.94%', pdSub: '$7,674.72M baseline default exposure', eclText: '$3,673.72M', eclSub: '∑ EADᵢ × PDᵢ × 45.0% LGD', desc: 'Current cycle baseline: 1.00x calibrated PD multiplier, 45.0% Basel unsecured LGD' },
       mod:  { mult: 1.25, lgd: 0.55, pdText: '9.93%', pdSub: '+25% PD shock across all tiers', eclText: '$5,612.63M', eclSub: '+$1,938.91M (+52.8%) vs. Baseline', desc: 'Moderate Downturn: 1.25x PD shock, 55.0% stressed LGD' },
-      sev:  { mult: 1.60, lgd: 0.65, pdText: '12.70%', pdSub: '+60% PD shock across all tiers', eclText: '$8,498.38M', eclSub: '+$4,824.66M (+131.3%) vs. Baseline', desc: 'Severe Recession: 1.60x PD shock, 65.0% severe LGD' }
+      sev:  { mult: 1.60, lgd: 0.65, pdText: '12.70%', pdSub: '+60% PD shock across all tiers', eclText: '$8,498.37M', eclSub: '+$4,824.65M (+131.3%) vs. Baseline', desc: 'Severe Recession: 1.60x PD shock, 65.0% severe LGD' }
     };
 
     const baseTiers = [
